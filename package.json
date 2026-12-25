@@ -1,0 +1,51 @@
+{
+  "name": "vrm-performance",
+  "version": "0.1.0",
+  "description": "LLM-directed keyframe performances for VRM: pose-axis shape grammar, slew limiting, cache, timeline mixer, director and a framework-agnostic normalized-pose stage.",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/CraftedEgg/vrm-performance.git"
+  },
+  "homepage": "https://github.com/CraftedEgg/vrm-performance#readme",
+  "bugs": {
+    "url": "https://github.com/CraftedEgg/vrm-performance/issues"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src",
+    "assets",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "tsc -p .",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  },
+  "keywords": [
+    "vrm",
+    "three-vrm",
+    "llm",
+    "vtuber",
+    "animation",
+    "keyframe",
+    "motion",
+    "pose"
+  ],
+  "sideEffects": false
+}
