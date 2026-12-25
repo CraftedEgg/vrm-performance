@@ -141,6 +141,21 @@ face.update(performance.now());                                    // 每帧
 - `available` 过滤掉模型没有的表情，并通过 `missing` 报告一次，避免每帧写无效名字。
 - `describeExpressionMenu(names, { aliases })` 生成一行一个表情的提示词清单。
 
+### 读模型自带的表情
+
+`readVrmExpressions(gltf)` 直接解析 `.vrm` 的 glTF JSON（VRM 1.0 的 `extensions.VRMC_vrm.expressions` 或 VRM 0.x 的 `extensions.VRM.blendShapeMaster`），宿主不需要 three-vrm 就能知道这个模型有哪些表情：
+
+```js
+import { expressionNames, readVrmExpressions } from 'vrm-performance';
+
+const catalog = readVrmExpressions(gltfJson);
+// { version: '1.0', expressions: [{ name: 'happy', preset: 'happy', custom: false }, …] }
+
+const face = new ExpressionStage({ apply, available: expressionNames(gltfJson) });
+```
+
+VRM 0.x 的预设名会被归一（`joy` → `happy`、`fun` → `relaxed`、`lookdown` → `lookDown`），`presetName: 'unknown'` 当作自定义表情按原名保留，读不懂的文件返回空清单而不抛错。什么都没读到时，`expressionNames()` 回退到 VRM 1.0 的标准预设列表。
+
 ### 可运行示例
 
 `examples/host.mjs` 用一个假 VRM（归一化人形骨骼 + BlendShape 权重表 + 根节点平移）把整条链路接起来，并打印逐帧表格：
@@ -171,9 +186,9 @@ VRM 0.x 与 VRM 1.0 的坐标约定、humanoid rest pose 不同；归一化姿�
 ### 当前不包含
 
 - **IK / 位移移动 / 手指和腿部轨道**：`humanoidPoseTargets` 只覆盖上半身（头、颈、脊柱/胸）的归一化旋转。
-- **不自动发现 BlendShape**：`ExpressionStage` 负责把归一化表情名映射成权重，读取模型真实的 `BlendShapeGroup.presetName` 列表仍是宿主的事（作为 `available` 传进来）。
+- **不解析 morphTargetBind**：`readVrmExpressions` 只列表情名，不告诉你每个表情驱动哪些 mesh/顶点。
 - **渲染与 UI**、实时网络请求。
-- 计划中：读取 VRM 1.0/0.x 模型文件的 `expressionCatalog()`，以及 Vue/three-vrm 宿主包。
+- 计划中：Vue/three-vrm 宿主包和可交互的演示场景。
 
 ## 安装 / 构建 / 测试
 
@@ -190,7 +205,7 @@ tsc -p .
 node --test
 ```
 
-105 个测试覆盖姿态契约、形状解析、限速、缓存、混合、导演、编排、舞台、姿态累加器、参考 humanoid 映射、表情层和宿主接线示例。
+110 个测试覆盖姿态契约、形状解析、限速、缓存、混合、导演、编排、舞台、姿态累加器、参考 humanoid 映射、表情层、VRM 表情目录读取和宿主接线示例。
 
 ## 许可
 

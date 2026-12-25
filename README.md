@@ -145,6 +145,21 @@ face.update(performance.now());                                   // per frame
 - `available` filters out expressions the model does not have and reports them through `missing`, instead of writing invalid names every frame.
 - `describeExpressionMenu(names, { aliases })` produces a one-line-per-expression list for prompts.
 
+### Reading a model's expressions
+
+`readVrmExpressions(gltf)` parses a `.vrm` glTF JSON (VRM 1.0 `extensions.VRMC_vrm.expressions` or VRM 0.x `extensions.VRM.blendShapeMaster`) into a name list, so hosts do not need three-vrm to know what a model can emote:
+
+```js
+import { expressionNames, readVrmExpressions } from 'vrm-performance';
+
+const catalog = readVrmExpressions(gltfJson);
+// { version: '1.0', expressions: [{ name: 'happy', preset: 'happy', custom: false }, …] }
+
+const face = new ExpressionStage({ apply, available: expressionNames(gltfJson) });
+```
+
+VRM 0.x presets are normalized (`joy` → `happy`, `fun` → `relaxed`, `lookdown` → `lookDown`), `presetName: 'unknown'` becomes a custom shape kept by its own name, and an unreadable file returns an empty catalog instead of throwing. `expressionNames()` falls back to the VRM 1.0 preset list when nothing was read.
+
 ### Runnable example
 
 `examples/host.mjs` wires a fake VRM (normalized humanoid bones + BlendShape table + root translation) through the whole pipeline and prints a frame-by-frame table:
@@ -175,9 +190,9 @@ VRM 0.x and VRM 1.0 have different coordinate conventions and different humanoid
 ### Scope / not yet included
 
 - **No IK / locomotion / per-finger or leg tracks**: `humanoidPoseTargets` covers upper body (head, neck, spine/chest) normalized rotations only.
-- **No automatic BlendShape discovery**: `ExpressionStage` maps normalized expression names to weights, but reading a model's actual `BlendShapeGroup.presetName` list is the host's job (pass it as `available`).
+- **No morphTargetBind inspection**: `readVrmExpressions` lists expression names, not which mesh/vertex targets each one drives.
 - **No rendering or UI** and no live network calls.
-- Planned next steps: an `expressionCatalog()` reader for VRM 1.0/0.x model files, and a Vue/three-vrm host package.
+- Planned next steps: a Vue/three-vrm host package and a live demo scene.
 
 ## Install / build / test
 
@@ -194,7 +209,7 @@ tsc -p .
 node --test
 ```
 
-105 tests cover the pose contract, shape parsing, slew limiting, cache, mixer, director, performance orchestration, stage, pose accumulator, the reference humanoid mapping, the expression layer and the host wiring example.
+110 tests cover the pose contract, shape parsing, slew limiting, cache, mixer, director, performance orchestration, stage, pose accumulator, the reference humanoid mapping, the expression layer, the VRM catalog reader and the host wiring example.
 
 ## License
 
