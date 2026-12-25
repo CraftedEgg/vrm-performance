@@ -104,6 +104,24 @@ The LLM writes a sparse keyframe object:
 
 `PoseAccumulator.applyTo(base)` adds offsets and clamps each axis to its range. Files and VRM models do not need to be standardized beyond this pose contract.
 
+### Reference humanoid mapping
+
+`humanoidPoseTargets(pose, options)` is a dependency-free reference adapter for hosts that want to drive normalized humanoid bones directly. It returns local quaternion targets for `neck`, `head`, `spine`, `chest` and `upperChest`, plus a root translation, while leaving eye/mouth axes in a `face` object for the host's look-at and BlendShape layers:
+
+```js
+import { humanoidPoseTargets } from 'vrm-performance';
+
+const targets = humanoidPoseTargets(finalPose);
+for (const [name, q] of Object.entries(targets.bones)) {
+  const node = vrm.humanoid?.getNormalizedBoneNode(name);
+  if (node && q) node.quaternion.set(q.x, q.y, q.z, q.w);
+}
+// targets.face.eyeX / eyeY → host look-at
+// targets.face.eyeSquint / mouthOpen / mouthForm → host BlendShape mapping
+```
+
+Defaults: head yaw/pitch/roll 35°/25°/20°, body 18°/12°/12°, neck share 35%, body split 45%/35%/20% over spine/chest/upperChest, root offset 0.15 m per unit. Override limits, splits, `offsetMeters` or per-axis `signs` for VRM 0.x/VRM 1.0 rigs with different coordinate conventions. The output assumes normalized humanoid bones whose rest rotations are identity; apply `finalPose` only after combining your base/all other owners.
+
 ## Director, seeds and cache
 
 - `assets/direction.md` is the director prompt: it explains the 13 axes, hard rules, timing rules and a worked example.
@@ -123,10 +141,10 @@ VRM 0.x and VRM 1.0 have different coordinate conventions and different humanoid
 
 ### Scope / not yet included
 
-- **No bone-rig adapter or IK**: the package outputs normalized pose axes, not per-bone quaternion tracks, fingers, legs or foot locking.
+- **No IK / locomotion / per-finger or leg tracks**: `humanoidPoseTargets` covers upper body (head, neck, spine/chest) normalized rotations only.
 - **No BlendShape catalog**: `eyeSquint`, `mouthForm` and `mouthOpen` are normalized pose axes; mapping them to VRM BlendShapeGroup names/weights belongs in the host adapter.
 - **No rendering or UI** and no live network calls.
-- Planned next steps: a reference three-vrm humanoid writer, a VRM expression (BlendShape) layer, and a host adapter example.
+- Planned next steps: a VRM expression (BlendShape) layer and a concrete host adapter example.
 
 ## Install / build / test
 
@@ -143,7 +161,7 @@ tsc -p .
 node --test
 ```
 
-79 tests cover the pose contract, shape parsing, slew limiting, cache, mixer, director, performance orchestration, stage and pose accumulator.
+88 tests cover the pose contract, shape parsing, slew limiting, cache, mixer, director, performance orchestration, stage, pose accumulator and the reference humanoid mapping.
 
 ## License
 

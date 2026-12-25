@@ -100,6 +100,24 @@ writer.setPose('performance', finalPose);     // 宿主自己的 VRM 写入器
 
 `PoseAccumulator.applyTo(base)` 把偏移加到基础姿态上并夹回每个轴的合法范围。
 
+### 参考 humanoid 映射
+
+`humanoidPoseTargets(pose, options)` 是一个零依赖的参考适配器，供想直接驱动归一化人形骨骼的宿主使用。它返回 `neck`、`head`、`spine`、`chest`、`upperChest` 的局部四元数目标与根节点平移，并把眼/嘴归一化轴留在 `face` 对象里，交给宿主的 look-at 与 BlendShape 层：
+
+```js
+import { humanoidPoseTargets } from 'vrm-performance';
+
+const targets = humanoidPoseTargets(finalPose);
+for (const [name, q] of Object.entries(targets.bones)) {
+  const node = vrm.humanoid?.getNormalizedBoneNode(name);
+  if (node && q) node.quaternion.set(q.x, q.y, q.z, q.w);
+}
+// targets.face.eyeX / eyeY → 宿主 look-at
+// targets.face.eyeSquint / mouthOpen / mouthForm → 宿主 BlendShape 映射
+```
+
+默认：头 yaw/pitch/roll 35°/25°/20°，身体 18°/12°/12°，neck 分走 35%，身体按 spine/chest/upperChest 45%/35%/20% 分配，每单位 root offset 0.15 米。可通过 `signs`、`neckShare`、`bodyBones`、`offsetMeters` 等选项适配 VRM 0.x / VRM 1.0 或不同朝向的 rig。输出假设归一化 humanoid 骨骼的静止旋转为单位四元数；请把包含基础姿态和其他 owner 的 `finalPose` 再传进来。
+
 ## Director、种子与缓存
 
 - `assets/direction.md`：导演提示词，说明 13 个轴、硬规则、节奏规则和一个完整示例。
@@ -119,10 +137,10 @@ VRM 0.x 与 VRM 1.0 的坐标约定、humanoid rest pose 不同；归一化姿�
 
 ### 当前不包含
 
-- **骨骼绑定适配器 / IK**：本库输出归一化姿态轴，不输出逐骨骼四元数轨道，也不覆盖手指、腿和脚锁。
+- **IK / 位移移动 / 手指和腿部轨道**：`humanoidPoseTargets` 只覆盖上半身（头、颈、脊柱/胸）的归一化旋转。
 - **BlendShape 目录**：`eyeSquint`、`mouthForm`、`mouthOpen` 是归一化姿态轴；映射到具体 VRM BlendShapeGroup 名称/权重由宿主适配器负责。
 - **渲染与 UI**、实时网络请求。
-- 计划中：three-vrm humanoid 参考写入器、VRM 表情（BlendShape）层、宿主接入示例。
+- 计划中：VRM 表情（BlendShape）层和具体宿主接入示例。
 
 ## 安装 / 构建 / 测试
 
@@ -139,7 +157,7 @@ tsc -p .
 node --test
 ```
 
-79 个测试覆盖姿态契约、形状解析、限速、缓存、混合、导演、编排、舞台和姿态累加器。
+88 个测试覆盖姿态契约、形状解析、限速、缓存、混合、导演、编排、舞台、姿态累加器和参考 humanoid 映射。
 
 ## 许可
 

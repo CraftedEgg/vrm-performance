@@ -15,3 +15,4 @@ export * from './mixer.js';
 export * from './performance.js';
 export * from './director.js';
 export * from './stage.js';
+export * from './humanoid.js';
