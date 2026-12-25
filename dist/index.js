@@ -15,3 +15,4 @@ export * from './performance.js';
 export * from './director.js';
 export * from './stage.js';
 export * from './humanoid.js';
+export * from './expression.js';

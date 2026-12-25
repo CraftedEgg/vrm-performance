@@ -122,6 +122,39 @@ for (const [name, q] of Object.entries(targets.bones)) {
 
 Defaults: head yaw/pitch/roll 35°/25°/20°, body 18°/12°/12°, neck share 35%, body split 45%/35%/20% over spine/chest/upperChest, root offset 0.15 m per unit. Override limits, splits, `offsetMeters` or per-axis `signs` for VRM 0.x/VRM 1.0 rigs with different coordinate conventions. The output assumes normalized humanoid bones whose rest rotations are identity; apply `finalPose` only after combining your base/all other owners.
 
+### Expression (BlendShape) layer
+
+`ExpressionStage` is the counterpart of the performance stage for faces. Unlike the acting layer, an expression **holds** until something replaces it, so it fades in, stays, and cross-fades out:
+
+```js
+import { ExpressionStage, parseExpressionSpec, describeExpressionMenu } from 'vrm-performance';
+
+const face = new ExpressionStage({
+  apply: { set: (name, value) => vrm.expressionManager?.setValue(name, value) },
+  available: ['happy', 'angry', 'sad', 'relaxed', 'surprised'], // omit to skip filtering
+});
+
+face.set(parseExpressionSpec({ happy: 0.6, relaxed: 0.2 }));      // fade in, hold
+face.set(parseExpressionSpec({ expression: 'joy', intensity: 0.8 })); // VRM 0.x alias
+face.clear();                                                     // fade out
+face.update(performance.now());                                   // per frame
+```
+
+- Names are normalized to VRM 1.0 presets (`joy` → `happy`, `fun` → `relaxed`, `blink_l` → `blinkLeft`, …); unknown names are kept as custom BlendShape names.
+- Weights are absolute 0..1 and clamped. Cross-fading interpolates the target weights, so a shared name is written **once per frame** and never dips to 0 in between.
+- `available` filters out expressions the model does not have and reports them through `missing`, instead of writing invalid names every frame.
+- `describeExpressionMenu(names, { aliases })` produces a one-line-per-expression list for prompts.
+
+### Runnable example
+
+`examples/host.mjs` wires a fake VRM (normalized humanoid bones + BlendShape table + root translation) through the whole pipeline and prints a frame-by-frame table:
+
+```bash
+node examples/host.mjs
+```
+
+The wiring order is the contract: base pose → `accumulator.clear()` → `performanceStage.update()` → `humanoidPoseTargets()` / `expressionStage.update()` → render. Swap the fake objects for `vrm.humanoid.getNormalizedBoneNode()`, `vrm.expressionManager` and `vrm.scene` in a real host.
+
 ## Director, seeds and cache
 
 - `assets/direction.md` is the director prompt: it explains the 13 axes, hard rules, timing rules and a worked example.
@@ -142,9 +175,9 @@ VRM 0.x and VRM 1.0 have different coordinate conventions and different humanoid
 ### Scope / not yet included
 
 - **No IK / locomotion / per-finger or leg tracks**: `humanoidPoseTargets` covers upper body (head, neck, spine/chest) normalized rotations only.
-- **No BlendShape catalog**: `eyeSquint`, `mouthForm` and `mouthOpen` are normalized pose axes; mapping them to VRM BlendShapeGroup names/weights belongs in the host adapter.
+- **No automatic BlendShape discovery**: `ExpressionStage` maps normalized expression names to weights, but reading a model's actual `BlendShapeGroup.presetName` list is the host's job (pass it as `available`).
 - **No rendering or UI** and no live network calls.
-- Planned next steps: a VRM expression (BlendShape) layer and a concrete host adapter example.
+- Planned next steps: an `expressionCatalog()` reader for VRM 1.0/0.x model files, and a Vue/three-vrm host package.
 
 ## Install / build / test
 
@@ -161,7 +194,7 @@ tsc -p .
 node --test
 ```
 
-88 tests cover the pose contract, shape parsing, slew limiting, cache, mixer, director, performance orchestration, stage, pose accumulator and the reference humanoid mapping.
+105 tests cover the pose contract, shape parsing, slew limiting, cache, mixer, director, performance orchestration, stage, pose accumulator, the reference humanoid mapping, the expression layer and the host wiring example.
 
 ## License
 

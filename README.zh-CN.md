@@ -118,6 +118,39 @@ for (const [name, q] of Object.entries(targets.bones)) {
 
 默认：头 yaw/pitch/roll 35°/25°/20°，身体 18°/12°/12°，neck 分走 35%，身体按 spine/chest/upperChest 45%/35%/20% 分配，每单位 root offset 0.15 米。可通过 `signs`、`neckShare`、`bodyBones`、`offsetMeters` 等选项适配 VRM 0.x / VRM 1.0 或不同朝向的 rig。输出假设归一化 humanoid 骨骼的静止旋转为单位四元数；请把包含基础姿态和其他 owner 的 `finalPose` 再传进来。
 
+### 表情（BlendShape）层
+
+`ExpressionStage` 是表情版的表演舞台。和动作层不同，表情要**一直保持**到被替换，所以它的语义是「淡入 → 保持 → 被替换时交叉淡化」：
+
+```js
+import { ExpressionStage, parseExpressionSpec, describeExpressionMenu } from 'vrm-performance';
+
+const face = new ExpressionStage({
+  apply: { set: (name, value) => vrm.expressionManager?.setValue(name, value) },
+  available: ['happy', 'angry', 'sad', 'relaxed', 'surprised'], // 不传就不过滤
+});
+
+face.set(parseExpressionSpec({ happy: 0.6, relaxed: 0.2 }));       // 淡入并保持
+face.set(parseExpressionSpec({ expression: 'joy', intensity: 0.8 })); // VRM 0.x 旧名
+face.clear();                                                      // 淡出
+face.update(performance.now());                                    // 每帧
+```
+
+- 表情名归一成 VRM 1.0 的写法（`joy` → `happy`、`fun` → `relaxed`、`blink_l` → `blinkLeft`…）；认不出来的当作自定义 BlendShape 名原样保留。
+- 权重是绝对 0..1 并夹范围。交叉淡化直接插值目标权重，所以两边共有的名字**每帧只写一次**，中途不会掉回 0。
+- `available` 过滤掉模型没有的表情，并通过 `missing` 报告一次，避免每帧写无效名字。
+- `describeExpressionMenu(names, { aliases })` 生成一行一个表情的提示词清单。
+
+### 可运行示例
+
+`examples/host.mjs` 用一个假 VRM（归一化人形骨骼 + BlendShape 权重表 + 根节点平移）把整条链路接起来，并打印逐帧表格：
+
+```bash
+node examples/host.mjs
+```
+
+接线顺序就是契约：基础姿态 → `accumulator.clear()` → `performanceStage.update()` → `humanoidPoseTargets()` / `expressionStage.update()` → 渲染。真实宿主里把假对象换成 `vrm.humanoid.getNormalizedBoneNode()`、`vrm.expressionManager` 和 `vrm.scene` 即可。
+
 ## Director、种子与缓存
 
 - `assets/direction.md`：导演提示词，说明 13 个轴、硬规则、节奏规则和一个完整示例。
@@ -138,9 +171,9 @@ VRM 0.x 与 VRM 1.0 的坐标约定、humanoid rest pose 不同；归一化姿�
 ### 当前不包含
 
 - **IK / 位移移动 / 手指和腿部轨道**：`humanoidPoseTargets` 只覆盖上半身（头、颈、脊柱/胸）的归一化旋转。
-- **BlendShape 目录**：`eyeSquint`、`mouthForm`、`mouthOpen` 是归一化姿态轴；映射到具体 VRM BlendShapeGroup 名称/权重由宿主适配器负责。
+- **不自动发现 BlendShape**：`ExpressionStage` 负责把归一化表情名映射成权重，读取模型真实的 `BlendShapeGroup.presetName` 列表仍是宿主的事（作为 `available` 传进来）。
 - **渲染与 UI**、实时网络请求。
-- 计划中：VRM 表情（BlendShape）层和具体宿主接入示例。
+- 计划中：读取 VRM 1.0/0.x 模型文件的 `expressionCatalog()`，以及 Vue/three-vrm 宿主包。
 
 ## 安装 / 构建 / 测试
 
@@ -157,7 +190,7 @@ tsc -p .
 node --test
 ```
 
-88 个测试覆盖姿态契约、形状解析、限速、缓存、混合、导演、编排、舞台、姿态累加器和参考 humanoid 映射。
+105 个测试覆盖姿态契约、形状解析、限速、缓存、混合、导演、编排、舞台、姿态累加器、参考 humanoid 映射、表情层和宿主接线示例。
 
 ## 许可
 
